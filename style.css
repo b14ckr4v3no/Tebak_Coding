@@ -73,7 +73,8 @@ h1{font-size:28px;margin:6px 0 8px}
 
 .timer-row{display:flex;align-items:center;gap:12px;margin-top:10px}
 .timer-bar-wrap{flex:1;background:#e6f2ff;border-radius:8px;height:12px;padding:2px}
-#timer-bar{height:100%;width:0;background:linear-gradient(90deg,#ffb86b,#ff6b6b);border-radius:6px}
+/* timer bar uses transform: scaleX() to animate remaining time. Keep width 100% and transform-origin on left. */
+#timer-bar{height:100%;width:100%;background:linear-gradient(90deg,var(--accent), #7be1ff);border-radius:6px;transform-origin:left;transition:transform 320ms linear}
 .time-left{min-width:48px;text-align:right;color:var(--muted)}
 
 .nav-row{display:flex;gap:8px;margin-top:12px}

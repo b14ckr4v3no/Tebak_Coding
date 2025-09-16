@@ -50,6 +50,15 @@
       </div>
     </section>
 
+    <!-- Session details modal -->
+    <div id="session-modal" class="modal" aria-hidden="true">
+      <div class="modal-panel">
+        <button id="close-session-modal" class="btn ghost">Tutup</button>
+        <h3 id="session-title">Detail Sesi</h3>
+        <div id="session-details" class="session-details"></div>
+      </div>
+    </div>
+
     <footer class="dash-foot">
       <div class="wrap muted">Data hanya tersimpan di browser — aman untuk anak-anak</div>
     </footer>
@@ -95,6 +104,12 @@
         const when = new Date(s.time || s.timestamp || Date.now()).toLocaleString();
         // show numbering with #1 = newest
         div.textContent = `#${i+1} — Skor: ${s.score} / ${s.total} — ${when}`;
+        // make clickable to show details if available
+        div.style.cursor = 'pointer';
+        div.title = 'Klik untuk melihat detail sesi';
+        div.addEventListener('click', ()=>{
+          openSessionModal(s, i+1);
+        });
         list.appendChild(div);
       });
 
@@ -111,6 +126,38 @@
     }
 
   document.getElementById('clear-history').addEventListener('click', ()=>{ if(!confirm('Hapus semua riwayat?')) return; localStorage.removeItem('t_educourse_history'); localStorage.removeItem('t_educourse_last'); localStorage.removeItem('t_educourse_high'); readStats(); });
+
+  // session modal helpers
+  function openSessionModal(session, idx) {
+    const modal = document.getElementById('session-modal');
+    const title = document.getElementById('session-title');
+    const details = document.getElementById('session-details');
+    title.textContent = `Detail Sesi #${idx} — Skor ${session.score}/${session.total} — ${new Date(session.timestamp).toLocaleString()}`;
+    details.innerHTML = '';
+    if (session.details && session.details.length) {
+      const table = document.createElement('table'); table.className = 'session-table';
+      const hdr = document.createElement('tr'); hdr.innerHTML = '<th>No</th><th>Soal</th><th>Jawaban</th><th>Anda</th><th>Waktu(s)</th><th>Hasil</th>'; table.appendChild(hdr);
+      session.details.forEach((q, j)=>{
+        const tr = document.createElement('tr');
+        const codeCell = `<td>${j+1}</td><td><pre class="mini-code">${escapeHtml(q.code)}</pre></td>`;
+        const ansCell = `<td>${escapeHtml(String(q.answer||''))}</td>`;
+        const chosenCell = `<td>${escapeHtml(String(q.chosen===null?'-':q.chosen||'-'))}</td>`;
+        const timeCell = `<td>${q.timeTaken===null?'-':String(q.timeTaken)}</td>`;
+        const resCell = `<td>${escapeHtml(q.result||'-')}</td>`;
+        tr.innerHTML = codeCell + ansCell + chosenCell + timeCell + resCell;
+        table.appendChild(tr);
+      });
+      details.appendChild(table);
+    } else {
+      details.innerHTML = '<p class="muted">Tidak ada detail per-question untuk sesi ini.</p>';
+    }
+    modal.setAttribute('aria-hidden','false');
+  }
+
+  function closeSessionModal() { document.getElementById('session-modal').setAttribute('aria-hidden','true'); }
+  document.getElementById('close-session-modal').addEventListener('click', closeSessionModal);
+
+  function escapeHtml(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 
   // dashboard theme toggle (mirrors game page behavior)
   const dashToggle = document.getElementById('theme-toggle-dashboard');

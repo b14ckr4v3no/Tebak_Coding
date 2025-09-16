@@ -14,6 +14,8 @@ let timeLeft = QUESTION_TIME;
 let sessionActive = false;
 // session size (number of questions per play)
 let sessionSize = 10;
+// last used difficulty for session summaries
+let lastSessionDifficulty = 'mixed';
 
 // High score from localStorage
 function getHighScore() {
@@ -296,6 +298,8 @@ function setUIQuestion() {
   document.getElementById('answer').value = '';
   document.getElementById('feedback').textContent = '';
   document.getElementById('answer').style.display = '';
+  // record start time for this question for per-question stats
+  q._startedAt = Date.now();
   // enable submit button
   document.getElementById('submit-btn').disabled = false;
   // update question counter
@@ -324,6 +328,12 @@ function checkAnswer() {
       document.getElementById('feedback').style.color = 'green';
       score++;
       questions[currentIndex]._answered = true;
+      // record per-question detail
+      try {
+        questions[currentIndex]._chosen = userAnswer;
+        questions[currentIndex]._timeTaken = Math.max(0, Math.round((Date.now() - (questions[currentIndex]._startedAt || Date.now()))/1000));
+        questions[currentIndex]._result = 'correct';
+      } catch(e) {}
       const scEl = document.getElementById('score');
       if (scEl) {
         scEl.textContent = score;
@@ -361,23 +371,28 @@ function checkAnswer() {
     const fb = document.getElementById('feedback'); fb.classList.add('feedback-anim','wrong'); setTimeout(()=>fb.classList.remove('wrong'),220);
     // mark this question as answered (counts as wrong, no score awarded)
     questions[currentIndex]._answered = true;
+    try {
+      questions[currentIndex]._chosen = userAnswer;
+      questions[currentIndex]._timeTaken = Math.max(0, Math.round((Date.now() - (questions[currentIndex]._startedAt || Date.now()))/1000));
+      questions[currentIndex]._result = 'wrong';
+    } catch(e) {}
     // disable submit so user cannot retry
     document.getElementById('submit-btn').disabled = true;
+      // animate timer bar to finished state so the blue line 'reaches the end'
+      try {
+        const bar = document.getElementById('timer-bar');
+        const tl = document.querySelector('.time-left');
+        if (tl) { tl.textContent = `0s`; tl.classList.add('low'); }
+        if (bar) bar.style.transform = `scaleX(0)`;
+      } catch(e) { /* ignore UI animation errors */ }
     // auto-advance to next unanswered question or end session
     let nextIdx = -1;
     for (let i = 1; i < questions.length; i++) {
       const idx = (currentIndex + i) % questions.length;
       if (!questions[idx]._answered) { nextIdx = idx; break; }
     }
-    if (nextIdx !== -1) {
-      setTimeout(()=>{
-        currentIndex = nextIdx;
-        setUIQuestion();
-      }, 650);
-    } else {
-      // no unanswered left -> end session
-      setTimeout(()=> endSession(), 650);
-    }
+    // advance to next unanswered after brief pause
+    setTimeout(()=>{ advanceToNextUnanswered(); }, 650);
   }
 }
 
@@ -412,6 +427,31 @@ function updateProgress() {
   if (wrap) wrap.setAttribute('data-percent', String(pct));
 }
 
+// Advance to the next unanswered question; if none found, end the session
+function advanceToNextUnanswered() {
+  try {
+    if (!questions.length) { console.debug('advanceToNextUnanswered: no questions -> endSession'); endSession(); return; }
+    console.debug('advanceToNextUnanswered: currentIndex=', currentIndex, 'answered=', questions.map(q=>q._answered));
+    let nextIdx = -1;
+    for (let i = 1; i <= questions.length; i++) {
+      const idx = (currentIndex + i) % questions.length;
+      if (!questions[idx]._answered) { nextIdx = idx; break; }
+    }
+    if (nextIdx !== -1) {
+      console.debug('advanceToNextUnanswered: advancing to', nextIdx);
+      currentIndex = nextIdx;
+      setUIQuestion();
+    } else {
+      console.debug('advanceToNextUnanswered: none left -> endSession');
+      endSession();
+    }
+  } catch (err) {
+    console.error('advanceToNextUnanswered encountered error', err);
+    // fallback to safe termination to avoid stuck states
+    try { endSession(); } catch(e) { console.error('endSession failed during fallback', e); }
+  }
+}
+
 function endSession() {
   // stop timer and show results modal
   clearInterval(timerInterval);
@@ -431,14 +471,14 @@ function endSession() {
   const startBtn = document.getElementById('start-btn');
   if (startBtn) { startBtn.textContent = 'Mulai'; startBtn.classList.remove('start-active'); }
   sessionActive = false;
-  // clear active questions so UI reflects ended state
-  questions = [];
   // save a short summary to localStorage for dashboard
   try {
     const summary = {
       timestamp: new Date().toISOString(),
       score: score,
-      total: sessionSize
+      total: sessionSize,
+      difficulty: lastSessionDifficulty || 'mixed',
+      details: (questions || []).map(q => ({ code: q.code, answer: q.answer, chosen: q._chosen || null, timeTaken: q._timeTaken || null, result: q._result || (q._answered ? 'answered' : 'unseen'), lang: q.lang || null }))
     };
     localStorage.setItem('t_educourse_last', JSON.stringify(summary));
     // append history
@@ -451,6 +491,8 @@ function endSession() {
       localStorage.setItem('t_educourse_history', JSON.stringify(arr));
     } catch (e) { /* ignore */ }
   } catch (e) { /* ignore storage errors */ }
+  // clear active questions so UI reflects ended state
+  questions = [];
   updateProgress();
 }
 
@@ -482,14 +524,55 @@ function resetTimer() {
   if (!sessionActive) return;
   timerInterval = setInterval(()=>{
     timeLeft -= 1;
-    if (timeLeft < 0) {
+    const tl = document.querySelector('.time-left');
+    // when time is 0 or less, treat as timeout immediately (don't wait extra tick)
+    if (timeLeft <= 0) {
+      // ensure UI shows 0s
+      if (tl) tl.textContent = `0s`;
       clearInterval(timerInterval);
-      // timeout behaviour: reveal answer and disable submit
-      revealAnswer();
+      // timeout behaviour: treat as wrong (skip without points), show correct answer, disable submit and auto-advance
+      if (questions.length && typeof questions[currentIndex]._answered === 'undefined') questions[currentIndex]._answered = false;
+      const correct = questions.length ? questions[currentIndex].answer : '';
+      document.getElementById('feedback').textContent = `⏰ Waktu habis. Jawaban: ${correct}`;
+      document.getElementById('feedback').style.color = 'red';
+      // mark as answered (counts as wrong/timeout)
+      if (questions.length) {
+        questions[currentIndex]._answered = true;
+        try {
+          questions[currentIndex]._chosen = null;
+          questions[currentIndex]._timeTaken = Math.max(0, Math.round((Date.now() - (questions[currentIndex]._startedAt || Date.now()))/1000));
+          questions[currentIndex]._result = 'timeout';
+        } catch(e) {}
+      }
       document.getElementById('submit-btn').disabled = true;
+      // update progress
+      updateProgress();
+      // visually set timer bar to finished so it appears empty/complete
+      try { const bar = document.getElementById('timer-bar'); if (bar) bar.style.transform = 'scaleX(0)'; } catch(e) {}
+      // determine next unanswered index directly and advance after a short pause
+      setTimeout(()=>{
+        try {
+          console.debug('Timeout: computing nextIdx from', currentIndex, 'answered=', questions.map(q=>q._answered));
+          let nextIdx = -1;
+          for (let i = 1; i <= questions.length; i++) {
+            const idx = (currentIndex + i) % questions.length;
+            if (!questions[idx]._answered) { nextIdx = idx; break; }
+          }
+          if (nextIdx !== -1) {
+            console.debug('Timeout: advancing to', nextIdx);
+            currentIndex = nextIdx;
+            setUIQuestion();
+          } else {
+            console.debug('Timeout: no unanswered left -> endSession');
+            endSession();
+          }
+        } catch (err) {
+          console.error('Error while advancing after timeout', err);
+          try { endSession(); } catch(e) { console.error('endSession fallback failed', e); }
+        }
+      }, 200);
       return;
     }
-    const tl = document.querySelector('.time-left');
     if (tl) tl.textContent = `${timeLeft}s`;
     // low-time visual
     if (timeLeft <= Math.ceil(QUESTION_TIME * 0.3)) {
@@ -514,6 +597,8 @@ function startGame() {
   // read selected difficulty from pills
   const activePill = document.querySelector('.pill.active');
   const diff = activePill ? activePill.getAttribute('data-diff') : 'mixed';
+  // remember difficulty for endSession summary
+  lastSessionDifficulty = diff;
   // map difficulty to time per question
   if (diff === 'easy') QUESTION_TIME = 30;
   else if (diff === 'medium') QUESTION_TIME = 20;
