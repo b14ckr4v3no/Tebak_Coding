@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tebak Output Coding</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="container">
+    <div class="topbar">
+      <div class="brand">
+        <div class="logo">TO</div>
+        <div>
+          <div class="title">Tebak Output Coding</div>
+          <div class="muted" style="font-size:12px">Belajar sambil bermain</div>
+        </div>
+      </div>
+      <div class="top-actions">
+        <a class="btn ghost" href="dashboard.html">Dashboard</a>
+      </div>
+    </div>
+
+    <h1 style="display:none;">Tebak Output Coding</h1>
+
+    <div class="controls">
+      <div class="difficulty-pills" role="tablist" aria-label="Pilih tingkat kesulitan">
+        <button class="pill" data-diff="easy" role="tab">Mudah</button>
+        <button class="pill" data-diff="medium" role="tab">Sedang</button>
+        <button class="pill" data-diff="hard" role="tab">Sulit</button>
+        <button class="pill active" data-diff="mixed" role="tab">Campur</button>
+      </div>
+  <button id="start-btn"><svg class="icon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M5 3v18l15-9L5 3z" fill="currentColor" /></svg>Mulai</button>
+      <button id="theme-toggle" aria-pressed="false">🌙</button>
+      <div id="diff-desc" class="diff-desc">Campur: campuran mudah-sulit. Waktu per soal disesuaikan.</div>
+    </div>
+    <!-- Reset confirmation modal -->
+    <div id="reset-modal" class="modal" aria-hidden="true">
+      <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="reset-title">
+        <h3 id="reset-title">Konfirmasi Reset</h3>
+        <p>Apakah Anda yakin ingin mereset sesi? Skor saat ini akan hilang.</p>
+        <div class="modal-actions">
+          <button id="confirm-reset">Ya, Reset</button>
+          <button id="cancel-reset">Batal</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="question-box">
+      <div class="question-header">
+        <div class="q-counter">Soal: <span id="q-number">0</span> / 10</div>
+      </div>
+      <pre id="code-block" tabindex="0" aria-label="Kode soal"></pre>
+      <div class="progress-wrap" aria-hidden="true">
+        <div id="progress-bar"></div>
+      </div>
+    </div>
+
+    <div class="answer-row">
+      <input type="text" id="answer" placeholder="Ketik jawabanmu..." aria-label="Jawaban">
+      <button id="submit-btn">Submit</button>
+    </div>
+      <div class="timer-row">
+        <div class="timer-bar-wrap"><div id="timer-bar"></div></div>
+        <div class="time-left">20s</div>
+      </div>
+
+  <p id="feedback" role="status" aria-live="polite"></p>
+  <p id="scoreline">Skor: <span id="score">0</span> | Sisa soal: <span id="remaining">0</span> | Total: <span id="total">10</span></p>
+
+    <div class="nav-row">
+      <button id="hint-btn" class="btn interactive"><svg class="icon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12 2a7 7 0 00-7 7h2a5 5 0 0110 0c0 3-5 4-5 7v1h2v-1c0-2.5 5-3.5 5-7a7 7 0 00-7-7z" fill="currentColor"/></svg>Tampilkan Hint</button>
+      <button id="reveal-btn" class="btn interactive"><svg class="icon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12 5c-7 0-11 7-11 7s4 7 11 7 11-7 11-7-4-7-11-7zm0 11a4 4 0 110-8 4 4 0 010 8z" fill="currentColor"/></svg>Tunjukkan Jawaban</button>
+    </div>
+    
+    <!-- End session modal -->
+    <div id="end-modal" class="modal" aria-hidden="true">
+      <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+        <h2 id="modal-title">Sesi Selesai</h2>
+        <p id="modal-body">Skor akhir: <span id="final-score">0</span> / 10</p>
+        <div class="modal-actions">
+          <button id="play-again">Main Lagi</button>
+          <button id="close-modal">Tutup</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>

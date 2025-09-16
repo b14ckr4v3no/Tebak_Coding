@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Dashboard - Tebak Output Coding</title>
+  <link rel="stylesheet" href="dashboard.css">
+</head>
+<body>
+  <main class="dash">
+    <header class="dash-hero">
+      <div class="wrap">
+        <h1>Tebak Output Coding</h1>
+        <p class="tag">Ayo uji cepat kemampuanmu. Cocok untuk SD–SMP.</p>
+        <div class="hero-actions">
+          <a class="btn primary" id="start-game" href="index.html"><svg class="icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M5 3v18l15-9z" fill="currentColor"/></svg>Mulai</a>
+          <button id="theme-toggle-dashboard" class="btn ghost" title="Ganti Tema">🌙</button>
+          <button id="clear-history" class="btn ghost">Hapus Riwayat</button>
+        </div>
+      </div>
+    </header>
+
+    <section class="stats">
+      <div class="wrap">
+        <div class="tiles">
+          <div class="tile">
+            <div class="icon-badge"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12 2l2.9 6.02L21 9.3l-5 3.9L17.8 21 12 17.8 6.2 21 8 13.2 3 9.3l6.1-1.28L12 2z" fill="#ffb86b"/></svg></div>
+            <div class="label">Skor Terbaik</div>
+            <div id="high-score" class="value">-</div>
+          </div>
+          <div class="tile">
+            <div class="icon-badge"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12 2a10 10 0 100 20 10 10 0 000-20zm1 14h-2v-6h2v6zm0-8h-2V6h2v2z" fill="#66d3a6"/></svg></div>
+            <div class="label">Sesi Terakhir</div>
+            <div id="last-score" class="value">-</div>
+          </div>
+          <div class="tile">
+            <div class="icon-badge"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M3 13h2v-2H3v2zm4 0h2v-6H7v6zm4 0h2v-10h-2v10zm4 0h2v-4h-2v4zm4 0h2v-8h-2v8z" fill="#4aa3ff"/></svg></div>
+            <div class="label">Jumlah Sesi</div>
+            <div id="total-sessions" class="value">0</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="history wrap">
+      <h2>Riwayat</h2>
+      <div id="sparkline" class="sparkline" aria-hidden="true"></div>
+      <div id="history-list" class="history-list">
+        <p class="muted">Belum ada sesi. Ayo mulai!</p>
+      </div>
+    </section>
+
+    <footer class="dash-foot">
+      <div class="wrap muted">Data hanya tersimpan di browser — aman untuk anak-anak</div>
+    </footer>
+  </main>
+
+  <script>
+    // apply dark mode if previously selected in game
+    (function(){
+      try{
+        const theme = localStorage.getItem('t_educourse_theme');
+        if(theme === 'dark') document.documentElement.classList.add('dark');
+      }catch(e){}
+    })();
+    function readStats(){
+      // read history first and derive high score from it to keep things consistent
+      const hist = JSON.parse(localStorage.getItem('t_educourse_history')||'[]');
+      document.getElementById('total-sessions').textContent = String(hist.length||0);
+
+      // derive high score from history if available, otherwise fall back to stored high
+      let derivedHigh = null;
+      if (hist && hist.length) {
+        derivedHigh = Math.max(...hist.map(h => Number(h.score || 0)));
+        // sync to localStorage so other pages see consistent value
+        try { localStorage.setItem('t_educourse_high', String(derivedHigh)); } catch(e){}
+      }
+      const storedHigh = Number(localStorage.getItem('t_educourse_high') || 0);
+      const finalHigh = (derivedHigh !== null) ? derivedHigh : (storedHigh || '-');
+      document.getElementById('high-score').textContent = (finalHigh === '-') ? '-' : String(finalHigh);
+
+      const last = localStorage.getItem('t_educourse_last');
+      if(last){ try{ const o = JSON.parse(last); document.getElementById('last-score').textContent = `${o.score} / ${o.total}`; }catch(e){ document.getElementById('last-score').textContent = last } }
+
+      // render history list
+      const list = document.getElementById('history-list'); list.innerHTML='';
+      if(!hist.length){ list.innerHTML = '<p class="muted">Belum ada sesi. Ayo mulai!</p>'; document.getElementById('sparkline').innerHTML='';
+        // if no history, also clear stored high score to avoid stale value
+        try { localStorage.removeItem('t_educourse_high'); } catch(e){}
+        document.getElementById('high-score').textContent = '-';
+        return; }
+      // iterate history as stored (newest first) so newest appears at top
+      hist.forEach((s,i)=>{
+        const div = document.createElement('div'); div.className='hist-item';
+        const when = new Date(s.time || s.timestamp || Date.now()).toLocaleString();
+        // show numbering with #1 = newest
+        div.textContent = `#${i+1} — Skor: ${s.score} / ${s.total} — ${when}`;
+        list.appendChild(div);
+      });
+
+      // draw small sparkline
+      try{
+  // hist is stored newest-first; to draw sparkline left->right we want oldest->newest
+  const recent = hist.slice(0,20).slice().reverse(); // oldest -> newest
+  const scores = recent.map(x=>x.score||0);
+  if(!scores.length) return;
+        const w=280,h=48,pad=4; const max=Math.max(...scores); const min=Math.min(...scores);
+        const pts = scores.map((v,i)=>{ const x = pad + i*((w-pad*2)/Math.max(1,scores.length-1)); const y = h - pad - ((v-min)/Math.max(1,max-min))*(h-pad*2); return `${x},${y}` }).join(' ');
+        document.getElementById('sparkline').innerHTML = `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg"><polyline fill="none" stroke="#4aa3ff" stroke-width="2" points="${pts}" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+      }catch(e){/* ignore */}
+    }
+
+  document.getElementById('clear-history').addEventListener('click', ()=>{ if(!confirm('Hapus semua riwayat?')) return; localStorage.removeItem('t_educourse_history'); localStorage.removeItem('t_educourse_last'); localStorage.removeItem('t_educourse_high'); readStats(); });
+
+  // dashboard theme toggle (mirrors game page behavior)
+  const dashToggle = document.getElementById('theme-toggle-dashboard');
+  if (dashToggle) {
+    // set initial icon
+    const cur = localStorage.getItem('t_educourse_theme') || 'light';
+    dashToggle.textContent = (cur === 'dark') ? '☀️' : '🌙';
+    dashToggle.addEventListener('click', ()=>{
+      const root = document.documentElement; const now = localStorage.getItem('t_educourse_theme') === 'dark' ? 'light' : 'dark';
+      if (now === 'dark') { root.classList.add('dark'); dashToggle.textContent = '☀️'; } else { root.classList.remove('dark'); dashToggle.textContent = '🌙'; }
+      try{ localStorage.setItem('t_educourse_theme', now); }catch(e){}
+    });
+  }
+
+    readStats();
+  </script>
+</body>
+</html>
